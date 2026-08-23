@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Bot, CheckCircle2, Clock, FileCheck, FileText, Loader2, Lock, Send, ShieldAlert, User as UserIcon } from "lucide-react";
+import { Bot, Clock, FileCheck, FileText, Loader2, Lock, Send, ShieldAlert, User as UserIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -412,7 +412,6 @@ function MessageBubble({ message }: { message: AgentMessage }) {
   const content = message.content;
 
   const isUnpaidWarning = content.toLowerCase().includes("outstanding") || content.toLowerCase().includes("unpaid");
-  const isCertificateIssued = content.includes("SOA-CERT-2026") || content.toLowerCase().includes("certificate issued");
 
   return (
     <div className={`flex gap-3 ${isUser ? "justify-end" : ""}`}>
@@ -439,29 +438,6 @@ function MessageBubble({ message }: { message: AgentMessage }) {
                 View Fee Breakdown &amp; Pay Online
               </Link>
             </Button>
-          </div>
-        ) : null}
-
-        {/* Dynamic Card Overlay for Certificate Issued */}
-        {!isUser && isCertificateIssued ? (
-          <div className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <FileCheck className="size-4" />
-                <span>Certificate Generated: SOA-CERT-2026-8A19F</span>
-              </div>
-              <CheckCircle2 className="size-4 text-emerald-500" />
-            </div>
-            <p className="font-mono text-[11px]">
-              HMAC-SHA256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-            </p>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
-                <Link to="/staff/approvals">
-                  View Printable Letterhead
-                </Link>
-              </Button>
-            </div>
           </div>
         ) : null}
 

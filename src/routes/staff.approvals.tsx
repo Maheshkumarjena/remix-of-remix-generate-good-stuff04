@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Award, FileText, Lock, ShieldCheck, Printer } from "lucide-react";
+import { FileText, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -35,8 +35,6 @@ function ApprovalQueue() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [question, setQuestion] = useState("");
-  const [showCertificatePreview, setShowCertificatePreview] = useState(false);
-  const [dismissedMockIds, setDismissedMockIds] = useState<string[]>([]);
 
   const query = useQuery({
     queryKey: ["approvals"],
@@ -51,30 +49,21 @@ function ApprovalQueue() {
 
   const decide = useMutation({
     mutationFn: async (input: { id: string; action: "approve" | "reject" | "request-info"; body?: unknown }) => {
-      if (input.id.startsWith("appr_")) {
-        await new Promise((r) => setTimeout(r, 600));
-        return { success: true, status: input.action === "approve" ? "approved" : "rejected" };
-      }
       return api(`/approvals/${input.id}/${input.action}`, { method: "POST", body: input.body ?? {} });
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      const serial = (data as { result?: { serial_number?: string } } | null)?.result?.serial_number;
       toast.success(
         variables.action === "approve"
-          ? "Approved — Certificate SOA-CERT-2026-8A19F signed and issued to student!"
+          ? serial
+            ? `Approved — certificate ${serial} signed and issued to student`
+            : "Approved — step executed successfully"
           : variables.action === "reject"
             ? "Rejected step"
             : "Question sent back to the student session",
       );
       setReason("");
       setQuestion("");
-      if (variables.id.startsWith("appr_")) {
-        if (variables.action === "approve") {
-          localStorage.setItem("mock_bonafide_status", "completed");
-        } else if (variables.action === "reject") {
-          localStorage.setItem("mock_bonafide_status", "rejected");
-        }
-        setDismissedMockIds((prev) => [...prev, variables.id]);
-      }
       void queryClient.invalidateQueries({ queryKey: ["approvals"] });
       void queryClient.invalidateQueries({ queryKey: ["requests"] });
     },
@@ -83,98 +72,7 @@ function ApprovalQueue() {
 
   if (loading || !user) return null;
 
-  const rawApprovals = listOf<Approval>(query.data);
-
-  // Persona-appropriate fallback sample item if database has no active pending approvals
-  const mockLoanApprovalItem: Approval = {
-    id: "appr_loan_909",
-    workflowStepId: "step_701",
-    status: "awaiting_approval",
-    risk_level: "high",
-    tool_name: "issue_certificate",
-    requester_name: "Aditi Sharma",
-    original_request: "I need a bonafide enrollment certificate for my education loan sanction",
-    session_id: "sess-8a19f-2026",
-    reasoning: "Student requests bonafide certificate for bank education loan sanction. High risk step requires staff financial verification before signing.",
-    created_at: new Date().toISOString(),
-    contextJson: {
-      registration_no: "21CSE1042",
-      student_name: "Aditi Sharma",
-      year: 3,
-      batch_label: "CSE-3A",
-      department_name: "Computer Science & Engineering",
-      total_annual_fee: 87000,
-      amount_paid: 87000,
-      outstanding_balance: 0,
-      payment_status: "paid",
-      purpose: "education_loan",
-      cert_serial_no: "SOA-CERT-2026-8A19F",
-      hmac_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    },
-    evidence: [
-      {
-        document_id: "CIRC-DEPT-2026-004",
-        version: "1.2",
-        page: 2,
-        clause: "Section 4.1 Loan Eligibility",
-        similarity: 0.942,
-        text: "Bonafide certificates for education loan applications require zero outstanding balance on current academic year scheduled fees prior to registrar issuance.",
-      },
-    ],
-  };
-
-  const mockHostelApprovalItem: Approval = {
-    id: "appr_hostel_101",
-    workflowStepId: "step_802",
-    status: "awaiting_approval",
-    risk_level: "high",
-    tool_name: "escalate_grievance",
-    requester_name: "Rohit Panda",
-    original_request: "Water leakage and broken plumbing in Hostel Block B, Room 214",
-    session_id: "sess-hostel-99",
-    reasoning: "High-level hostel maintenance complaint requires Warden authorization before escalating work order to Civil Works Dept.",
-    created_at: new Date().toISOString(),
-    contextJson: {
-      student_name: "Rohit Panda",
-      registration_no: "22ECE1099",
-      hostel_block: "Block B",
-      room_no: "214",
-      category: "hostel_maintenance",
-      description: "Severe water leakage in bathroom ceiling causing flooding",
-      urgency: "high",
-    },
-  };
-
-  const mockLabApprovalItem: Approval = {
-    id: "appr_lab_202",
-    workflowStepId: "step_903",
-    status: "awaiting_approval",
-    risk_level: "high",
-    tool_name: "book_seminar_hall",
-    requester_name: "Dr. R. Nayak",
-    original_request: "Reserve Main Auditorium for 400 students - National Robotics Workshop",
-    session_id: "sess-lab-88",
-    reasoning: "Auditorium capacity >= 200 requires Lab & Facilities In-Charge approval for equipment check.",
-    created_at: new Date().toISOString(),
-    contextJson: {
-      faculty_name: "Dr. R. Nayak",
-      hall_name: "Main Auditorium",
-      capacity: 400,
-      purpose: "National Robotics Workshop",
-      date: new Date().toISOString().slice(0, 10),
-      duration: "09:00 - 13:00",
-    },
-  };
-
-  const userRole = user.role;
-  const defaultMock = userRole === "warden" 
-    ? mockHostelApprovalItem 
-    : userRole === "lab_incharge" 
-      ? mockLabApprovalItem 
-      : mockLoanApprovalItem;
-
-  const activeMocks = [defaultMock].filter((m) => !dismissedMockIds.includes(m.id));
-  const approvals = rawApprovals.length > 0 ? rawApprovals : activeMocks;
+  const approvals = listOf<Approval>(query.data);
   const selected = approvals.find((a) => a.id === selectedId) ?? approvals[0] ?? null;
 
   const contextData = (selected?.contextJson ?? selected?.tool_args ?? {}) as Record<string, unknown>;
@@ -237,7 +135,7 @@ function ApprovalQueue() {
                 <div>
                   <h2 className="font-display text-sm font-semibold">Student Request Context</h2>
                   <p className="text-xs text-muted-foreground">
-                    Requester: <span className="font-medium text-foreground">{selected.requester_name ?? "Aditi Sharma"}</span>
+                    Requester: <span className="font-medium text-foreground">{selected.requester_name ?? "Student"}</span>
                     {contextData.registration_no ? ` (${contextData.registration_no})` : ""}
                     {selected.session_id ? ` · Session ${selected.session_id.slice(0, 10)}` : ""}
                   </p>
@@ -288,48 +186,6 @@ function ApprovalQueue() {
                       Outstanding: <span className="font-semibold">₹{Number(contextData.outstanding_balance ?? 0).toLocaleString("en-IN")}</span>
                     </p>
                   </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowCertificatePreview(!showCertificatePreview)}
-                  >
-                    <Printer className="size-3.5" />
-                    {showCertificatePreview ? "Hide Preview" : "Preview Letterhead Certificate"}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Digital Certificate Printable Preview Card */}
-            {showCertificatePreview || contextData.cert_serial_no ? (
-              <div className="panel space-y-4 p-6 border-amber-500/30 bg-amber-500/5 dark:bg-amber-950/20">
-                <div className="flex items-center justify-between border-b border-amber-500/20 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Award className="size-5 text-amber-600 dark:text-amber-400" />
-                    <span className="font-display text-sm font-semibold">Printable Letterhead Certificate Payload</span>
-                  </div>
-                  <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
-                    {String(contextData.cert_serial_no ?? "SOA-CERT-2026-8A19F")}
-                  </span>
-                </div>
-
-                <div className="rounded-lg border border-border bg-card p-6 text-center space-y-3 shadow-sm">
-                  <p className="font-display text-xs tracking-widest uppercase text-muted-foreground">Official Institutional Certificate</p>
-                  <h3 className="font-display text-base font-bold uppercase tracking-wide">Bonafide Enrollment Certificate</h3>
-                  <p className="text-xs text-muted-foreground max-w-lg mx-auto leading-relaxed">
-                    This is to certify that <strong>{String(contextData.student_name ?? "Aditi Sharma")}</strong> (Reg. No: <strong>{String(contextData.registration_no ?? "21CSE1042")}</strong>) is a full-time bonafide student of <strong>Computer Science &amp; Engineering</strong>, currently enrolled in <strong>Year 3 (Batch {String(contextData.batch_label ?? "CSE-3A")})</strong>. Annual scheduled fees of <strong>₹87,000</strong> have been verified as fully paid.
-                  </p>
-
-                  <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border text-[11px] font-mono text-muted-foreground">
-                    <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                      <Lock className="size-3" />
-                      <span>HMAC-SHA256: {String(contextData.hmac_sha256 ?? "e3b0c44298fc1c14...").slice(0, 24)}...</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <CheckCircle2 className="size-3 text-primary" /> Registrar Sign-Off Pending Approval
-                    </div>
-                  </div>
                 </div>
               </div>
             ) : null}
@@ -367,7 +223,7 @@ function ApprovalQueue() {
             <div className="panel p-5">
               <h2 className="font-display text-sm font-semibold">Proposed Tool Execution Payload</h2>
               <p className="mt-1 font-mono text-xs text-primary">
-                {selected.workflowStep?.toolName ?? selected.tool_name ?? "issue_certificate"}
+                {selected.workflowStep?.toolName ?? selected.tool_name ?? "Agent action"}
               </p>
               <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
                 {JSON.stringify(contextData, null, 2)}
