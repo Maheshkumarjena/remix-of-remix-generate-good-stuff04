@@ -57,9 +57,10 @@ function GrievancesPage() {
   const [status, setStatus] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedExamId, setSelectedExamId] = useState<string>("");
+  const [resolutionNotes, setResolutionNotes] = useState("");
   const [form, setForm] = useState({
-    category: "academic_evaluation",
-    description: "Requesting re-evaluation of CS301 DBMS mid-sem paper due to evaluation discrepancy in question 4 database normalization proof.",
+    category: user?.role === "warden" ? "hostel_maintenance" : "academic_evaluation",
+    description: "",
     is_anonymous: false,
     evidence_urls: "",
   });
@@ -109,6 +110,11 @@ function GrievancesPage() {
       void queryClient.invalidateQueries({ queryKey: ["grievances"] });
       void queryClient.invalidateQueries({ queryKey: ["grievance"] });
     }
+    if (event.type === "grievance.resolved") {
+      toast.success("Grievance Status Update: Grievance has been resolved!");
+      void queryClient.invalidateQueries({ queryKey: ["grievances"] });
+      void queryClient.invalidateQueries({ queryKey: ["grievance"] });
+    }
   });
 
   const create = useMutation({
@@ -128,8 +134,13 @@ function GrievancesPage() {
         },
       }),
     onSuccess: () => {
-      toast.success("Academic Grievance filed successfully");
-      setForm({ category: "academic_evaluation", description: "", is_anonymous: false, evidence_urls: "" });
+      toast.success("Grievance filed successfully");
+      setForm({
+        category: user?.role === "warden" ? "hostel_maintenance" : "academic_evaluation",
+        description: "",
+        is_anonymous: false,
+        evidence_urls: "",
+      });
       void queryClient.invalidateQueries({ queryKey: ["grievances"] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Could not file grievance"),
@@ -145,58 +156,28 @@ function GrievancesPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : "Could not escalate grievance"),
   });
 
+  const resolve = useMutation({
+    mutationFn: (id: string) =>
+      api(`/grievances/${id}/resolve`, {
+        method: "POST",
+        body: { resolution_notes: resolutionNotes },
+      }),
+    onSuccess: () => {
+      toast.success("Grievance marked as resolved!");
+      setResolutionNotes("");
+      void queryClient.invalidateQueries({ queryKey: ["grievances"] });
+      if (selectedId) void queryClient.invalidateQueries({ queryKey: ["grievance", selectedId] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Could not resolve grievance"),
+  });
+
   if (loading || !user) return null;
 
-  // Sample grievance item for demo
-  const sampleAcademicGrievance: Grievance = {
-    id: "griev-1",
-    category: "academic_evaluation",
-    description: "Requesting re-evaluation of DBMS mid-sem paper (CS301). Marks awarded 38/50. Discrepancy identified in Q3 relational algebra query evaluation.",
-    status: "escalated",
-    anonymous: false,
-    escalation_level: 2,
-    created_at: new Date().toISOString(),
-    escalation_history: [
-      {
-        level: 1,
-        escalated_at: new Date(Date.now() - 86400000).toISOString(),
-        escalated_by: "Academic Section Staff",
-        reason: "Initial verification completed",
-      },
-      {
-        level: 2,
-        escalated_at: new Date().toISOString(),
-        escalated_by: "Academic Section Head",
-        reason: "Escalated to Level 2 (HOD Review) for re-assessment of paper script.",
-      },
-    ],
-  };
-
-  const sampleHostelGrievance: Grievance = {
-    id: "griev-2",
-    category: "hostel_maintenance",
-    description: "Severe water leakage and broken plumbing in Hostel Block B, Room 214.",
-    status: "open",
-    anonymous: false,
-    escalation_level: 1,
-    created_at: new Date().toISOString(),
-    escalation_history: [
-      {
-        level: 1,
-        escalated_at: new Date().toISOString(),
-        escalated_by: "Hostel Warden",
-        reason: "Logged by student for hostel maintenance review",
-      },
-    ],
-  };
-
-  const sampleGrievance = user.role === "warden" ? sampleHostelGrievance : sampleAcademicGrievance;
-
-  const rawGrievances = listOf<Grievance>(query.data);
-  const grievances = rawGrievances.length > 0 ? rawGrievances : [sampleGrievance];
+  const grievances = listOf<Grievance>(query.data);
   const selectedFromList = selectedId ? grievances.find((g) => g.id === selectedId) ?? null : null;
   const selected = detailQuery.data ?? selectedFromList ?? grievances[0] ?? null;
   const canEscalate = ["staff", "admin", "warden", "lab_incharge"].includes(user.role);
+  const canResolve = ["staff", "admin", "warden"].includes(user.role);
 
   return (
     <AppShell>
@@ -223,6 +204,13 @@ function GrievancesPage() {
         <section className="space-y-3">
           {query.isLoading ? <LoadingBlock /> : null}
           {query.error ? <ErrorBlock error={query.error} /> : null}
+
+          {grievances.length === 0 && !query.isLoading ? (
+            <EmptyState
+              title="No grievances found"
+              hint="No active institutional grievances match the selected filter criteria."
+            />
+          ) : null}
 
           {grievances.map((g) => {
             const isAnonymous = g.anonymous !== undefined ? g.anonymous : Boolean(g.is_anonymous);
@@ -303,15 +291,37 @@ function GrievancesPage() {
                 </div>
               ) : null}
 
-              {canEscalate ? (
-                <div className="pt-2">
-                  <Button
-                    variant="outline"
-                    disabled={escalate.isPending || !selected.id}
-                    onClick={() => escalate.mutate(selected.id)}
-                  >
-                    Escalate to Level 2 (HOD Review)
-                  </Button>
+              {(canEscalate || canResolve) && selected.status !== "resolved" ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+                  {canEscalate ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={escalate.isPending || !selected.id}
+                      onClick={() => escalate.mutate(selected.id)}
+                    >
+                      Escalate to Level 2 (HOD Review)
+                    </Button>
+                  ) : null}
+
+                  {canResolve ? (
+                    <div className="flex items-center gap-2 flex-1 min-w-[240px] justify-end">
+                      <Input
+                        placeholder="Resolution notes..."
+                        value={resolutionNotes}
+                        onChange={(e) => setResolutionNotes(e.target.value)}
+                        className="text-xs h-8 max-w-[220px]"
+                      />
+                      <Button
+                        variant="default"
+                        size="sm"
+                        disabled={resolve.isPending || !selected.id}
+                        onClick={() => resolve.mutate(selected.id)}
+                      >
+                        Mark Resolved
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>

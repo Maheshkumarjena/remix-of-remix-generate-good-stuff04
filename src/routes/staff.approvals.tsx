@@ -166,15 +166,7 @@ function ApprovalQueue() {
     },
   };
 
-  const userRole = user.role;
-  const defaultMock = userRole === "warden" 
-    ? mockHostelApprovalItem 
-    : userRole === "lab_incharge" 
-      ? mockLabApprovalItem 
-      : mockLoanApprovalItem;
-
-  const activeMocks = [defaultMock].filter((m) => !dismissedMockIds.includes(m.id));
-  const approvals = rawApprovals.length > 0 ? rawApprovals : activeMocks;
+  const approvals = rawApprovals;
   const selected = approvals.find((a) => a.id === selectedId) ?? approvals[0] ?? null;
 
   const contextData = (selected?.contextJson ?? selected?.tool_args ?? {}) as Record<string, unknown>;

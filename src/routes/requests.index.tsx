@@ -95,7 +95,7 @@ function RequestsPage() {
     session_id: "sess-8a19f-2026",
   };
 
-  const requests = rawRequests.length > 0 ? rawRequests : [sampleCertificateRequest];
+  const requests = rawRequests;
 
   return (
     <AppShell>

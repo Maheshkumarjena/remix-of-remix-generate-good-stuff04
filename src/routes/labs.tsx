@@ -99,8 +99,17 @@ function LabsPage() {
     enabled: Boolean(user && activeResource && activeTab === "labs"),
   });
 
+  const hallBookings = useQuery({
+    queryKey: ["seminar-hall-bookings", activeHall, date],
+    queryFn: () =>
+      api<{ items: Array<{ id: string; purpose: string; startTime: string; endTime: string; status: string; hall?: { name: string } }> }>(
+        `/seminar-halls/bookings${qs({ hall_id: activeHall, date })}`,
+      ),
+    enabled: Boolean(user && activeHall && activeTab === "halls"),
+  });
+
   useRealtime(authUser?.id, (event) => {
-    if (event.type === "booking.created" || event.type === "booking.cancelled") {
+    if (event.type === "booking.created" || event.type === "booking.cancelled" || event.type === "seminar_hall.booked") {
       void queryClient.invalidateQueries({ queryKey: ["lab-bookings"] });
       void queryClient.invalidateQueries({ queryKey: ["seminar-hall-bookings"] });
     }
@@ -387,16 +396,29 @@ function LabsPage() {
             ) : null}
 
             <div className="panel space-y-3 p-5">
-              <h3 className="font-display text-sm font-semibold">Scheduled Auditorium Events for {date}</h3>
-              <ul className="space-y-2">
-                <li className="panel flex items-center justify-between p-3.5 text-sm">
-                  <div>
-                    <p className="font-medium">Annual Tech Symposium Opening Ceremony</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">09:00 AM – 01:00 PM · Main Auditorium</p>
-                  </div>
-                  <StatusBadge value="pending_approval" />
-                </li>
-              </ul>
+              <h3 className="font-display text-sm font-semibold flex items-center justify-between">
+                <span>Scheduled Venue Events for {selectedHallObj?.name} on {date}</span>
+              </h3>
+              {hallBookings.isLoading ? <LoadingBlock label="Loading scheduled events" /> : null}
+              {hallBookings.data ? (
+                (hallBookings.data.items?.length ?? 0) === 0 ? (
+                  <EmptyState title="No events scheduled" hint="This venue has no confirmed or pending bookings on this date." />
+                ) : (
+                  <ul className="space-y-2">
+                    {hallBookings.data.items.map((b) => (
+                      <li key={b.id} className="panel flex items-center justify-between p-3.5 text-sm">
+                        <div>
+                          <p className="font-medium">{b.purpose}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {formatDate(b.startTime)} → {formatDate(b.endTime)} · {b.hall?.name ?? selectedHallObj?.name}
+                          </p>
+                        </div>
+                        <StatusBadge value={b.status ?? "confirmed"} />
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : null}
             </div>
           </section>
 
