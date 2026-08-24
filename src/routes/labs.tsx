@@ -183,6 +183,26 @@ function LabsPage() {
 
   if (loading || !user) return null;
 
+  if (user?.role === "warden") {
+    return (
+      <AppShell>
+        <PageHeader
+          title="Lab & Seminar Hall Booking"
+          description="Access restricted to Academic Staff and Students."
+        />
+        <div className="p-6">
+          <div className="panel p-8 text-center space-y-3">
+            <Building2 className="mx-auto size-10 text-muted-foreground" />
+            <h2 className="text-lg font-semibold">Warden Role Notice</h2>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto">
+              Lab and seminar hall bookings are managed by Students and Academic Staff. As a Warden, your portal is dedicated to Hostel Maintenance, Mess, and Student Welfare requests.
+            </p>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
       <PageHeader

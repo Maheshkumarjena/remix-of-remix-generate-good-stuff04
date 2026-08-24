@@ -126,20 +126,27 @@ function StaffRequests() {
   });
 
   if (loading || !user) return null;
+  const isWarden = user.role === "warden";
   const requests = listOf<ServiceRequest>(query.data);
   const scheduledBookings = hallBookingsQuery.data?.items ?? [];
 
   return (
     <AppShell>
       <PageHeader
-        title="Request &amp; Venue Booking Management"
-        description="Review department requests, verify live auditorium/lab schedules, and triage slot approvals."
+        title={isWarden ? "Hostel Request Management" : "Request & Venue Booking Management"}
+        description={
+          isWarden
+            ? "Review and triage hostel maintenance, room, and mess requests."
+            : "Review department requests, verify live auditorium/lab schedules, and triage slot approvals."
+        }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setShowChecker(!showChecker)}>
-              <Building2 className="mr-1.5 size-3.5" />
-              {showChecker ? "Hide Venue Checker" : "Check Venue Availability"}
-            </Button>
+            {!isWarden ? (
+              <Button variant="outline" size="sm" onClick={() => setShowChecker(!showChecker)}>
+                <Building2 className="mr-1.5 size-3.5" />
+                {showChecker ? "Hide Venue Checker" : "Check Venue Availability"}
+              </Button>
+            ) : null}
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger className="w-44">
                 <SelectValue />
@@ -158,7 +165,7 @@ function StaffRequests() {
 
       <div className="space-y-6 p-6">
         {/* Staff Venue Availability & Schedule Checker Widget */}
-        {showChecker ? (
+        {!isWarden && showChecker ? (
           <section className="panel space-y-4 border-primary/40 bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>

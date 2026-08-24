@@ -51,6 +51,16 @@ const staffNav: NavItem[] = [
   { to: "/settings", label: "Settings", icon: <Settings className="size-4" /> },
 ];
 
+const wardenNav: NavItem[] = [
+  { to: "/staff", label: "Hostel Dashboard", icon: <LayoutDashboard className="size-4" /> },
+  { to: "/staff/approvals", label: "Hostel Approvals", icon: <ShieldCheck className="size-4" /> },
+  { to: "/chat", label: "Copilot Assistant", icon: <MessageSquare className="size-4" /> },
+  { to: "/staff/requests", label: "Hostel Requests", icon: <ClipboardList className="size-4" /> },
+  { to: "/grievances", label: "Hostel Grievances", icon: <Gavel className="size-4" /> },
+  { to: "/notifications", label: "Notifications", icon: <Bell className="size-4" /> },
+  { to: "/settings", label: "Settings", icon: <Settings className="size-4" /> },
+];
+
 const adminNav: NavItem[] = [
   { to: "/admin", label: "Governance Overview", icon: <LayoutDashboard className="size-4" /> },
   { to: "/chat", label: "Executive Copilot", icon: <MessageSquare className="size-4" /> },
@@ -63,7 +73,8 @@ const adminNav: NavItem[] = [
 
 export function navForRole(role: Role | undefined): NavItem[] {
   if (role === "admin") return adminNav;
-  if (role === "staff" || role === "warden" || role === "lab_incharge") return staffNav;
+  if (role === "warden") return wardenNav;
+  if (role === "staff" || role === "lab_incharge") return staffNav;
   return studentNav;
 }
 
@@ -83,6 +94,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const initials = getInitials(user?.name);
   const deptName = user?.department_id ? getDepartmentName(user.department_id) : user?.department ?? "";
   const roleLabel = (user?.role ?? "user").replace(/_/g, " ");
+
+  const isNavActive = (itemTo: string) => {
+    const isRootSection = itemTo === "/" || itemTo === "/staff" || itemTo === "/admin";
+    if (isRootSection) {
+      return pathname === itemTo;
+    }
+    return pathname === itemTo || pathname.startsWith(`${itemTo}/`);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background antialiased">
@@ -173,7 +192,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 flex-col border-r border-border bg-card/60 p-3 md:flex">
           <nav className="flex-1 space-y-1 overflow-y-auto">
             {nav.map((item) => {
-              const active = pathname === item.to || (item.to !== "/" && pathname.startsWith(`${item.to}/`));
+              const active = isNavActive(item.to);
               return (
                 <Link
                   key={item.to}
@@ -208,16 +227,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile Horizontal Navigation Header */}
           <header className="flex items-center gap-2 overflow-x-auto border-b border-border bg-card/40 px-4 py-2 md:hidden">
-            {nav.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
-                activeProps={{ className: "bg-primary text-primary-foreground shadow-sm" }}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {nav.map((item) => {
+              const active = isNavActive(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={cn(
+                    "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+                    active
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </header>
 
           <main className="min-w-0 flex-1">

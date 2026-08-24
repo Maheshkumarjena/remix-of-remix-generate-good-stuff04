@@ -41,6 +41,13 @@ const studentQuickActions = [
   "Request re-evaluation of my DBMS mid-sem paper (Marks 38/50)",
 ];
 
+const wardenQuickActions = [
+  "Summarize open grievances for hostel block B",
+  "Check pending hostel maintenance approvals for my block",
+  "Show unresolved mess hygiene grievances",
+  "Search hostel regulations regarding curfew and visitor rules",
+];
+
 const staffQuickActions = [
   "Check pending high-risk approvals for my department",
   "Show lab booking slot conflicts for tomorrow in CSE Lab",
@@ -57,7 +64,8 @@ const adminQuickActions = [
 
 function getQuickActionsForRole(role?: string) {
   if (role === "admin") return adminQuickActions;
-  if (role === "staff" || role === "warden" || role === "lab_incharge") return staffQuickActions;
+  if (role === "warden") return wardenQuickActions;
+  if (role === "staff" || role === "lab_incharge") return staffQuickActions;
   return studentQuickActions;
 }
 
@@ -250,16 +258,20 @@ function ChatPage() {
   const pageTitle =
     currentRole === "admin"
       ? "Executive Governance Copilot"
-      : currentRole === "staff" || currentRole === "warden" || currentRole === "lab_incharge"
-        ? "Staff Copilot Assistant"
-        : "Campus Copilot Chat";
+      : currentRole === "warden"
+        ? "Warden Copilot Assistant"
+        : currentRole === "staff" || currentRole === "lab_incharge"
+          ? "Staff Copilot Assistant"
+          : "Campus Copilot Chat";
 
   const pageDescription =
     currentRole === "admin"
       ? "Policy conflict analysis, audit integrity verification, and systemic SLA analytics queries."
-      : currentRole === "staff" || currentRole === "warden" || currentRole === "lab_incharge"
-        ? "Query departmental workflow steps, search institutional policies, and review student evidence."
-        : "Ask in English, Hindi or Odia. High-risk actions pause for staff sign-off.";
+      : currentRole === "warden"
+        ? "Review hostel maintenance issues, query mess grievances, and manage hostel administration workflows."
+        : currentRole === "staff" || currentRole === "lab_incharge"
+          ? "Query departmental workflow steps, search institutional policies, and review student evidence."
+          : "Ask in English, Hindi or Odia. High-risk actions pause for staff sign-off.";
 
   return (
     <AppShell>
@@ -291,7 +303,16 @@ function ChatPage() {
                   <Link to="/admin/audit">Audit Explorer</Link>
                 </Button>
               </div>
-            ) : currentRole === "staff" || currentRole === "warden" || currentRole === "lab_incharge" ? (
+            ) : currentRole === "warden" ? (
+              <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+                <span className="flex items-center gap-2 font-medium">
+                  <FileCheck className="size-3.5 text-amber-500" /> Warden Mode: Connected to Hostel Approvals &amp; Grievances Engine
+                </span>
+                <Button size="sm" variant="outline" className="h-7 text-xs border-amber-500/40" asChild>
+                  <Link to="/staff/approvals">Approvals Queue</Link>
+                </Button>
+              </div>
+            ) : currentRole === "staff" || currentRole === "lab_incharge" ? (
               <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-800 dark:text-emerald-300">
                 <span className="flex items-center gap-2 font-medium">
                   <FileCheck className="size-3.5 text-emerald-500" /> Staff Mode: Connected to Department Approvals &amp; Policy RAG Engine
@@ -315,9 +336,11 @@ function ChatPage() {
                   hint={
                     currentRole === "admin"
                       ? "Search policies, run audit verifications, or query SLA bottlenecks across departments."
-                      : currentRole === "staff" || currentRole === "warden" || currentRole === "lab_incharge"
-                        ? "Search academic regulations, check lab slot conflicts, or query pending approval evidence."
-                        : "The copilot accesses real relational database models and policy documents before executing actions."
+                      : currentRole === "warden"
+                        ? "Review hostel maintenance requests, query mess grievances, or check hostel policy guidelines."
+                        : currentRole === "staff" || currentRole === "lab_incharge"
+                          ? "Search academic regulations, check lab slot conflicts, or query pending approval evidence."
+                          : "The copilot accesses real relational database models and policy documents before executing actions."
                   }
                 />
                 <div className="mx-auto grid max-w-xl gap-2">
@@ -385,9 +408,11 @@ function ChatPage() {
               placeholder={
                 currentRole === "admin"
                   ? "Ask admin query (e.g. check audit hash chain, policy conflicts, SLA performance)..."
-                  : currentRole === "staff" || currentRole === "warden" || currentRole === "lab_incharge"
-                    ? "Ask staff query (e.g. check pending approvals, lab slot conflict, attendance policy)..."
-                    : "Describe what you need (e.g. loan certificate, fee receipt, lab booking)..."
+                  : currentRole === "warden"
+                    ? "Ask warden query (e.g. hostel maintenance status, mess grievance summary, block A issues)..."
+                    : currentRole === "staff" || currentRole === "lab_incharge"
+                      ? "Ask staff query (e.g. check pending approvals, lab slot conflict, attendance policy)..."
+                      : "Describe what you need (e.g. loan certificate, fee receipt, lab booking)..."
               }
               rows={2}
               className="resize-none"
@@ -560,11 +585,13 @@ function PlanPanel({ plan, sessionId, role }: { plan: PlanStep[]; sessionId: str
         )}
       </div>
 
-      {/* Staff Approvals Queue Widget */}
+      {/* Staff / Warden Approvals Queue Widget */}
       {role === "staff" || role === "warden" || role === "lab_incharge" ? (
         <div>
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold">Pending Staff Approvals</h2>
+            <h2 className="font-display text-sm font-semibold">
+              {role === "warden" ? "Pending Hostel Approvals" : "Pending Staff Approvals"}
+            </h2>
             <Button size="sm" variant="ghost" className="h-6 text-xs px-2 text-primary" asChild>
               <Link to="/staff/approvals">View Queue</Link>
             </Button>
@@ -583,7 +610,9 @@ function PlanPanel({ plan, sessionId, role }: { plan: PlanStep[]; sessionId: str
               );
             })}
             {approvalList.length === 0 ? (
-              <li className="text-xs text-muted-foreground">No pending staff approvals.</li>
+              <li className="text-xs text-muted-foreground">
+                {role === "warden" ? "No pending hostel approvals." : "No pending staff approvals."}
+              </li>
             ) : null}
           </ul>
         </div>
